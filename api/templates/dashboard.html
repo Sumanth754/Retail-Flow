@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RetailFlow — Enterprise Data Engineering Platform</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh;}
+.header{background:linear-gradient(135deg,#1e293b,#0f172a);border-bottom:1px solid #334155;padding:16px 32px;display:flex;justify-content:space-between;align-items:center;}
+.header h1{font-size:22px;background:linear-gradient(90deg,#60a5fa,#a78bfa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.header .subtitle{color:#94a3b8;font-size:12px;-webkit-text-fill-color:#94a3b8;}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+.controls button{background:#3b82f6;color:#fff;border:none;padding:8px 20px;border-radius:8px;font-size:13px;cursor:pointer;transition:.2s;font-weight:600;}
+.controls button:hover{background:#2563eb;transform:translateY(-1px);}
+.controls button:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+.controls .loading{display:none;color:#94a3b8;font-size:13px;}
+.controls .loading.active{display:inline;}
+.status-badge{background:#22c55e20;color:#4ade80;padding:5px 14px;border-radius:20px;font-size:12px;border:1px solid #22c55e40;}
+
+/* Tabs */
+.tab-bar{display:flex;border-bottom:1px solid #334155;padding:0 32px;background:#1e293b;}
+.tab-btn{padding:12px 24px;font-size:14px;color:#94a3b8;border:none;background:transparent;cursor:pointer;border-bottom:2px solid transparent;transition:.2s;font-weight:500;}
+.tab-btn:hover{color:#e2e8f0;}
+.tab-btn.active{color:#60a5fa;border-bottom-color:#60a5fa;}
+.tab-content{display:none;}
+.tab-content.active{display:block;}
+
+.container{max-width:1440px;margin:0 auto;padding:24px 32px;}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:24px;}
+.stat-card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:20px;transition:.2s;}
+.stat-card:hover{border-color:#3b82f6;transform:translateY(-2px);}
+.stat-card .label{color:#94a3b8;font-size:12px;text-transform:uppercase;letter-spacing:.5px;}
+.stat-card .value{font-size:28px;font-weight:700;margin-top:8px;color:#f1f5f9;}
+.stat-card .value.green{color:#4ade80;}
+.stat-card .value.blue{color:#60a5fa;}
+.stat-card .value.purple{color:#a78bfa;}
+.stat-card .value.orange{color:#fb923c;}
+.panel-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px;}
+.panel{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:20px;}
+.panel h2{font-size:16px;margin-bottom:16px;color:#e2e8f0;}
+.panel.full{grid-column:1/-1;}
+.panel .chart-container{position:relative;height:280px;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{text-align:left;padding:10px 12px;color:#94a3b8;font-weight:600;border-bottom:1px solid #334155;font-size:11px;text-transform:uppercase;letter-spacing:.5px;}
+td{padding:10px 12px;border-bottom:1px solid #1e293b;}
+tr:hover td{background:#1a2332;}
+.schema-diagram{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;padding:16px 0;}
+.schema-box{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:16px;min-width:160px;text-align:center;}
+.schema-box .title{font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;}
+.schema-box .name{font-size:14px;font-weight:600;margin-top:6px;}
+.schema-box .arrow{color:#3b82f6;font-size:20px;margin-top:8px;}
+.schema-box.fact{border-color:#3b82f6;}
+.schema-box.dim{border-color:#a78bfa;}
+.schema-box.agg{border-color:#f59e0b;}
+.toast{position:fixed;bottom:24px;right:24px;background:#1e293b;border:1px solid #334155;border-radius:8px;padding:12px 20px;font-size:13px;display:none;z-index:100;max-width:400px;}
+.toast.show{display:block;animation:slideIn .3s;}
+@keyframes slideIn{from{transform:translateY(20px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+
+/* Upload */
+.upload-zone{border:2px dashed #334155;border-radius:12px;padding:60px 20px;text-align:center;cursor:pointer;transition:.3s;margin-bottom:20px;}
+.upload-zone:hover,.upload-zone.dragover{border-color:#3b82f6;background:#1e293b;}
+.upload-zone .icon{font-size:48px;color:#3b82f6;margin-bottom:12px;}
+.upload-zone p{color:#94a3b8;font-size:14px;}
+.upload-zone p strong{color:#e2e8f0;}
+.upload-meta{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:16px;}
+.upload-meta .badge{background:#3b82f620;color:#60a5fa;padding:4px 12px;border-radius:6px;font-size:12px;}
+.upload-meta .badge.warn{background:#f59e0b20;color:#fbbf24;}
+.dataset-selector{margin-bottom:16px;}
+.dataset-selector label{font-size:13px;color:#94a3b8;margin-right:8px;}
+.dataset-selector select{background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:8px 12px;font-size:13px;}
+.preview-table-wrap{overflow-x:auto;max-height:300px;overflow-y:auto;margin-bottom:16px;}
+.preview-table-wrap table{font-size:12px;}
+.preview-table-wrap td,.preview-table-wrap th{white-space:nowrap;padding:6px 10px;}
+
+.mapping-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px;margin-bottom:20px;}
+.mapping-row{display:flex;align-items:center;gap:8px;background:#0f172a;border:1px solid #334155;border-radius:6px;padding:8px 12px;}
+.mapping-row .user-col{font-size:13px;color:#60a5fa;font-weight:600;min-width:120px;}
+.mapping-row .arrow{color:#94a3b8;font-size:12px;}
+.mapping-row select{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:4px;padding:4px 8px;font-size:12px;flex:1;}
+
+.upload-actions{display:flex;gap:12px;margin-top:16px;}
+.upload-actions button{background:#3b82f6;color:#fff;border:none;padding:10px 28px;border-radius:8px;font-size:14px;cursor:pointer;transition:.2s;font-weight:600;}
+.upload-actions button:hover{background:#2563eb;}
+.upload-actions button:disabled{opacity:.5;cursor:not-allowed;}
+.upload-actions .btn-secondary{background:#334155;}
+.upload-actions .btn-secondary:hover{background:#475569;}
+.hidden{display:none!important;}
+
+@media(max-width:768px){
+.panel-grid{grid-template-columns:1fr;}.header{flex-direction:column;gap:12px;text-align:center;}.tab-bar{padding:0 16px;overflow-x:auto;}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+<div><h1>RetailFlow</h1><div class="subtitle">Enterprise Data Engineering Platform</div></div>
+<div class="controls">
+<span id="healthBadge" class="status-badge">Checking...</span>
+<button id="runPipelineBtn" onclick="runPipeline()">Run Pipeline</button>
+<span id="loadingIndicator" class="loading">Running...</span>
+</div>
+</div>
+
+<div class="tab-bar">
+<button class="tab-btn active" data-tab="dashboard">Dashboard</button>
+<button class="tab-btn" data-tab="upload">Upload Data</button>
+</div>
+
+<!-- ========== DASHBOARD TAB ========== -->
+<div id="tab-dashboard" class="tab-content active">
+<div class="container">
+<div class="stats-grid" id="statsGrid">
+<div class="stat-card"><div class="label">Total Orders</div><div class="value blue" id="statOrders">—</div></div>
+<div class="stat-card"><div class="label">Total Customers</div><div class="value green" id="statCustomers">—</div></div>
+<div class="stat-card"><div class="label">Total Revenue</div><div class="value orange" id="statRevenue">—</div></div>
+<div class="stat-card"><div class="label">Avg Order Value</div><div class="value purple" id="statAvgOrder">—</div></div>
+<div class="stat-card"><div class="label">Products</div><div class="value blue" id="statProducts">—</div></div>
+<div class="stat-card"><div class="label">Categories</div><div class="value green" id="statCategories">—</div></div>
+</div>
+
+<div class="panel-grid">
+<div class="panel"><h2>Daily Revenue Trend</h2><div class="chart-container"><canvas id="revenueChart"></canvas></div></div>
+<div class="panel"><h2>Category Performance</h2><div class="chart-container"><canvas id="categoryChart"></canvas></div></div>
+<div class="panel full">
+<h2>Star Schema Architecture</h2>
+<div class="schema-diagram">
+<div class="schema-box dim"><div class="title">Dimension</div><div class="name">dim_customer</div><div class="arrow">⬇</div></div>
+<div class="schema-box dim"><div class="title">Dimension</div><div class="name">dim_product</div><div class="arrow">⬇</div></div>
+<div class="schema-box fact"><div class="title">Fact</div><div class="name">fact_orders</div><div class="arrow">⬇</div></div>
+<div class="schema-box dim"><div class="title">Dimension</div><div class="name">dim_date</div><div class="arrow">⬇</div></div>
+<div class="schema-box dim"><div class="title">Dimension</div><div class="name">dim_location</div><div class="arrow">⬇</div></div>
+<div class="schema-box agg"><div class="title">Aggregate</div><div class="name">agg_daily_sales</div></div>
+<div class="schema-box agg"><div class="title">Aggregate</div><div class="name">agg_category_perf</div></div>
+</div>
+</div>
+<div class="panel full">
+<h2>Recent Orders</h2>
+<div style="overflow-x:auto"><table><thead><tr><th>Order ID</th><th>Amount</th><th>Status</th><th>Payment</th></tr></thead><tbody id="ordersBody"></tbody></table></div>
+</div>
+</div>
+</div>
+</div>
+
+<!-- ========== UPLOAD TAB ========== -->
+<div id="tab-upload" class="tab-content">
+<div class="container">
+
+<div class="upload-zone" id="uploadZone">
+<div class="icon">&#x1F4C4;</div>
+<p><strong>Click to browse</strong> or drag &amp; drop a CSV or JSON file here</p>
+<p style="font-size:12px;margin-top:6px;color:#64748b;">Accepted: .csv, .json — Max: 50MB</p>
+<input type="file" id="fileInput" accept=".csv,.json" style="display:none">
+</div>
+
+<div id="uploadMeta" class="upload-meta hidden">
+<span class="badge" id="fileBadge">No file</span>
+<span class="badge" id="rowBadge">0 rows</span>
+<span class="badge" id="detectBadge">Not detected</span>
+</div>
+
+<div id="uploadConfig" class="hidden">
+<div class="dataset-selector">
+<label>Dataset type:</label>
+<select id="datasetTypeSelect"></select>
+<span style="color:#94a3b8;font-size:12px;margin-left:8px;" id="datasetDesc"></span>
+</div>
+
+<h3 style="font-size:14px;margin-bottom:8px;color:#e2e8f0;">Preview (first 10 rows)</h3>
+<div class="preview-table-wrap"><table><thead id="previewHead"></thead><tbody id="previewBody"></tbody></table></div>
+
+<h3 style="font-size:14px;margin:16px 0 8px;color:#e2e8f0;">Column Mapping</h3>
+<p style="font-size:12px;color:#94a3b8;margin-bottom:12px;">Map your file's columns to RetailFlow schema columns. Auto-detected mappings are pre-filled.</p>
+<div id="mappingContainer" class="mapping-grid"></div>
+
+<div class="upload-actions">
+<button id="ingestBtn" onclick="ingestUpload()" disabled>Ingest Data</button>
+<button id="resetUploadBtn" class="btn-secondary" onclick="resetUpload()">Reset</button>
+<span id="ingestLoading" class="loading hidden">Processing...</span>
+</div>
+</div>
+
+</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '/api/v1';
+let revenueChartInstance = null;
+let categoryChartInstance = null;
+
+// --- Upload state ---
+let uploadState = {
+    filename: null,
+    rowCount: 0,
+    columns: [],
+    preview: [],
+    detectedType: null,
+    detectedMapping: {},
+    schemaDefs: {},
+    uploadedColumns: [],
+};
+
+function showToast(msg, isError) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.borderColor = isError ? '#ef4444' : '#22c55e';
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 4000);
+}
+
+async function apiGet(endpoint) { const r = await fetch(API+endpoint); if(!r.ok) throw await r.text(); return r.json(); }
+
+// --- Tab switching ---
+document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+    });
+});
+
+// --- Health ---
+async function refreshHealth() {
+    try { const h=await apiGet('/health'); document.getElementById('healthBadge').textContent='Healthy'; } catch { document.getElementById('healthBadge').textContent='Offline'; }
+}
+
+// --- Dashboard ---
+async function refreshSummary() {
+    try {
+        const s=await apiGet('/summary'); const ds=s.datasets||{};
+        document.getElementById('statOrders').textContent=(ds.fact_orders?.rows||0).toLocaleString();
+        document.getElementById('statCustomers').textContent=(ds.dim_customer?.rows||0).toLocaleString();
+        document.getElementById('statProducts').textContent=(ds.dim_product?.rows||0).toLocaleString();
+        const sales=ds.agg_daily_sales;
+        if(sales?.rows>0){
+            const data=await apiGet('/daily-sales?limit=10000'); const rec=data.data||[];
+            const tr=rec.reduce((s,r)=>s+(r.total_revenue||0),0);
+            const ao=rec.reduce((s,r)=>s+(r.avg_order_value||0),0)/(rec.length||1);
+            document.getElementById('statRevenue').textContent='$'+tr.toLocaleString(undefined,{maximumFractionDigits:0});
+            document.getElementById('statAvgOrder').textContent='$'+ao.toFixed(2);
+            document.getElementById('statCategories').textContent=ds.agg_category_performance?.rows||0;
+            const cat=await apiGet('/category-performance?limit=1000');
+            renderRevenueChart(rec); renderCategoryChart(cat.data||[]);
+        }
+    } catch(e){console.error(e);}
+}
+
+async function refreshOrders() {
+    try{const o=await apiGet('/orders?limit=50');const tb=document.getElementById('ordersBody');tb.innerHTML='';(o.data||[]).slice(0,20).forEach(r=>{const tr=document.createElement('tr');tr.innerHTML='<td>#'+r.order_id+'</td><td>$'+(r.total_amount||0).toFixed(2)+'</td><td>'+(r.status||'—')+'</td><td>'+(r.payment_method||'—')+'</td>';tb.appendChild(tr);});}catch{}
+}
+
+function renderRevenueChart(records){
+    const ctx=document.getElementById('revenueChart').getContext('2d');
+    if(revenueChartInstance)revenueChartInstance.destroy();
+    const sorted=(records||[]).sort((a,b)=>(a.full_date||'').localeCompare(b.full_date||'')).slice(-60);
+    revenueChartInstance=new Chart(ctx,{type:'line',data:{labels:sorted.map(r=>(r.full_date||'').slice(5,10)),datasets:[{label:'Revenue',data:sorted.map(r=>r.total_revenue||0),borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,0.1)',fill:true,tension:.4,pointRadius:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:'#1e293b'},ticks:{color:'#94a3b8',font:{size:10}}},y:{grid:{color:'#1e293b'},ticks:{color:'#94a3b8',font:{size:10},callback:v=>'$'+v}}}}});
+}
+
+function renderCategoryChart(data){
+    const ctx=document.getElementById('categoryChart').getContext('2d');
+    if(categoryChartInstance)categoryChartInstance.destroy();
+    const top=(data||[]).slice(0,10);const colors=['#3b82f6','#a78bfa','#f59e0b','#4ade80','#ef4444','#f97316','#06b6d4','#ec4899','#84cc16','#6366f1'];
+    categoryChartInstance=new Chart(ctx,{type:'doughnut',data:{labels:top.map(r=>r.category||'Unknown'),datasets:[{data:top.map(r=>r.total_revenue||0),backgroundColor:colors.slice(0,top.length),borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{color:'#94a3b8',font:{size:11},boxWidth:12,padding:8}}}}});
+}
+
+async function runPipeline() {
+    const btn=document.getElementById('runPipelineBtn');const ld=document.getElementById('loadingIndicator');
+    btn.disabled=true;ld.classList.add('active');showToast('Pipeline started...');
+    try{const r=await fetch(API+'/pipeline/run',{method:'POST'});const j=await r.json();if(r.ok){showToast('Pipeline completed!');await Promise.all([refreshSummary(),refreshOrders()]);}else showToast('Failed: '+(j.detail||'Unknown'),true);}catch(e){showToast('Error: '+e.message,true);}
+    finally{btn.disabled=false;ld.classList.remove('active');}
+}
+
+// --- Upload: drag & drop ---
+const zone=document.getElementById('uploadZone');
+const fileInput=document.getElementById('fileInput');
+zone.addEventListener('click',()=>fileInput.click());
+zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('dragover');});
+zone.addEventListener('dragleave',()=>zone.classList.remove('dragover'));
+zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('dragover');if(e.dataTransfer.files.length)handleFile(e.dataTransfer.files[0]);});
+fileInput.addEventListener('change',()=>{if(fileInput.files.length)handleFile(fileInput.files[0]);});
+
+async function handleFile(file) {
+    if(!file.name.match(/\.(csv|json)$/i)){showToast('Only CSV and JSON files accepted',true);return;}
+    const form=new FormData();form.append('file',file);
+    showToast('Uploading '+file.name+'...');
+    try{
+        const r=await fetch(API+'/upload/preview',{method:'POST',body:form});
+        if(!r.ok){const e=await r.json();showToast('Upload error: '+(e.detail||'Unknown'),true);return;}
+        const res=await r.json();
+        uploadState=res;
+        uploadState.uploadedColumns=res.columns.map(c=>c.name);
+        document.getElementById('fileBadge').textContent=file.name;
+        document.getElementById('rowBadge').textContent=res.row_count.toLocaleString()+' rows';
+        document.getElementById('detectBadge').textContent=res.detected_dataset_type||'Unrecognized';
+        document.getElementById('detectBadge').className='badge'+(res.detected_dataset_type?'':' warn');
+        document.getElementById('uploadMeta').classList.remove('hidden');
+        populateDatasetSelect(res);
+        renderPreview(res);
+        renderMapping(res);
+        document.getElementById('uploadConfig').classList.remove('hidden');
+    }catch(e){showToast('Upload failed: '+e.message,true);}
+}
+
+function populateDatasetSelect(res) {
+    const sel=document.getElementById('datasetTypeSelect');sel.innerHTML='';
+    const defs=res.schema_definitions||{};
+    Object.entries(defs).forEach(([k,v])=>{
+        const opt=document.createElement('option');opt.value=k;
+        opt.textContent=k.charAt(0).toUpperCase()+k.slice(1)+' ('+v.target_columns.length+' cols)';
+        if(k===res.detected_dataset_type)opt.selected=true;
+        sel.appendChild(opt);
+    });
+    updateDatasetDesc();
+    sel.onchange=()=>{updateDatasetDesc();renderMapping(null);};
+}
+
+function updateDatasetDesc() {
+    const sel=document.getElementById('datasetTypeSelect');
+    const defs=uploadState.schema_definitions||{};
+    const desc=defs[sel.value];
+    document.getElementById('datasetDesc').textContent=desc?'Required: '+desc.required.join(', '):'';
+    document.getElementById('ingestBtn').disabled=true;
+}
+
+function renderPreview(res) {
+    const head=document.getElementById('previewHead');const body=document.getElementById('previewBody');
+    head.innerHTML='';body.innerHTML='';
+    const cols=res.columns||[];
+    if(!cols.length)return;
+    let h='<tr>'+cols.map(c=>'<th>'+c.name+'<br><span style="font-weight:400;color:#64748b;font-size:10px">'+c.dtype+'</span></th>').join('')+'</tr>';
+    head.innerHTML=h;
+    (res.preview||[]).forEach(row=>{
+        let r='<tr>'+cols.map(c=>'<td>'+(row[c.name]!==null&&row[c.name]!==undefined?row[c.name]:'<span style="color:#ef4444">null</span>')+'</td>').join('')+'</tr>';
+        body.innerHTML+=r;
+    });
+}
+
+function renderMapping(overrideRes) {
+    const res=overrideRes||uploadState;
+    const sel=document.getElementById('datasetTypeSelect');
+    const dsType=sel.value;
+    const defs=res.schema_definitions||{};
+    const schema=defs[dsType];
+    if(!schema)return;
+    const userCols=res.uploadedColumns||res.columns.map(c=>c.name);
+    const autoMap=dsType===res.detected_dataset_type?(res.detected_mapping||{}):{};
+
+    const container=document.getElementById('mappingContainer');container.innerHTML='';
+    schema.target_columns.forEach(target=>{
+        const div=document.createElement('div');div.className='mapping-row';
+        const autoSrc=Object.keys(autoMap).find(k=>autoMap[k]===target);
+        const label=document.createElement('span');label.className='user-col';label.textContent=target;label.title='Required: '+schema.required.includes(target);
+        if(schema.required.includes(target))label.style.color='#4ade80';
+        const arrow=document.createElement('span');arrow.className='arrow';arrow.textContent='←';
+        const selEl=document.createElement('select');
+        const noneOpt=document.createElement('option');noneOpt.value='';noneOpt.textContent='— skip —';selEl.appendChild(noneOpt);
+        userCols.forEach(c=>{
+            const opt=document.createElement('option');opt.value=c;opt.textContent=c;
+            if(c===autoSrc||c.toLowerCase()===target.toLowerCase())opt.selected=true;
+            selEl.appendChild(opt);
+        });
+        div.appendChild(label);div.appendChild(arrow);div.appendChild(selEl);
+        container.appendChild(div);
+    });
+
+    document.getElementById('ingestBtn').disabled=false;
+}
+
+async function ingestUpload() {
+    const sel=document.getElementById('datasetTypeSelect');
+    const dsType=sel.value;
+    const rows=document.querySelectorAll('#mappingContainer .mapping-row');
+    const mapping={};
+    let mappedCount=0;
+    rows.forEach(row=>{
+        const target=row.querySelector('.user-col').textContent;
+        const source=row.querySelector('select').value;
+        if(source){mapping[source]=target;mappedCount++;}
+    });
+    if(mappedCount===0){showToast('Map at least one column before ingesting',true);return;}
+    const form=new FormData();
+    form.append('filename',uploadState.filename);
+    form.append('dataset_type',dsType);
+    form.append('mapping',JSON.stringify(mapping));
+    const btn=document.getElementById('ingestBtn');const ld=document.getElementById('ingestLoading');
+    btn.disabled=true;ld.classList.remove('hidden');showToast('Ingesting data...');
+    try{
+        const r=await fetch(API+'/upload/ingest',{method:'POST',body:form});
+        const j=await r.json();
+        if(r.ok){
+            showToast('Ingested '+mappedCount+' columns into '+dsType+'. Warehouse rebuilt!');
+            resetUpload();
+            await Promise.all([refreshSummary(),refreshOrders()]);
+        } else showToast('Error: '+(j.detail||'Unknown'),true);
+    }catch(e){showToast('Ingest failed: '+e.message,true);}
+    finally{btn.disabled=false;ld.classList.add('hidden');}
+}
+
+function resetUpload() {
+    uploadState={filename:null,rowCount:0,columns:[],preview:[],detectedType:null,detectedMapping:{},schemaDefs:{},uploadedColumns:[]};
+    document.getElementById('uploadMeta').classList.add('hidden');
+    document.getElementById('uploadConfig').classList.add('hidden');
+    document.getElementById('fileInput').value='';
+    document.getElementById('previewHead').innerHTML='';
+    document.getElementById('previewBody').innerHTML='';
+    document.getElementById('mappingContainer').innerHTML='';
+    document.getElementById('ingestBtn').disabled=true;
+}
+
+// --- Init ---
+async function init(){
+    await refreshHealth();
+    await refreshSummary();
+    await refreshOrders();
+    setInterval(refreshHealth,30000);
+}
+init();
+</script>
+</body>
+</html>

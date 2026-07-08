@@ -1,0 +1,57 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Environment variables
+.env
+
+# Data files
+data/raw/*
+data/staging/*
+data/warehouse/*
+!data/raw/.gitkeep
+!data/staging/.gitkeep
+!data/warehouse/.gitkeep
+!data/sample/*.csv
+!data/sample/*.json
+
+# Logs
+logs/*.log
+!logs/.gitkeep
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Airflow
+airflow.cfg
+airflow.db
+unittests.cfg
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Temporary
+tmp/
+temp/
+
+# Uploads
+data/uploads/
+
+# Pytest
+.pytest_cache/
